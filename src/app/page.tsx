@@ -176,7 +176,9 @@ export default function Home() {
             <Label htmlFor="ttl">Time to Live</Label>
             <Select value={ttl} onValueChange={(value) => setTtl(value || TTL_OPTIONS.ONE_HOUR.toString())} disabled={isSubmitting}>
               <SelectTrigger id="ttl">
-                <SelectValue />
+                <SelectValue>
+                  {TTL_LABELS[parseInt(ttl) as keyof typeof TTL_LABELS]}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={TTL_OPTIONS.ONE_HOUR.toString()}>
