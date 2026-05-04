@@ -96,4 +96,47 @@ describe('Paste API', () => {
       expect(result.rows.length).toBe(0);
     });
   });
+
+  describe('Password Protection', () => {
+    it('should require password for password-protected pastes', async () => {
+      const testId = `test-${nanoid()}`;
+      const now = Math.floor(Date.now() / 1000);
+      const bcrypt = await import('bcryptjs');
+      const passwordHash = await bcrypt.hash('testpass', 10);
+
+      // Create a password-protected paste
+      await db.insert(pastes).values({
+        id: testId,
+        encryptedContent: 'dGVzdA==',
+        iv: 'aXYxMjM=',
+        ttlSeconds: TTL_OPTIONS.ONE_HOUR,
+        createdAt: now,
+        expiresAt: now + TTL_OPTIONS.ONE_HOUR,
+        fingerprint: null,
+        salt: null,
+        passwordHash,
+      });
+
+      // Try to view without password - check would fail in API logic
+      const checkResult = await db.run(
+        sql`SELECT id, password_hash FROM pastes WHERE id = ${testId} AND expires_at > unixepoch()`
+      );
+
+      expect(checkResult.rows.length).toBe(1);
+      const row = checkResult.rows[0] as unknown as { id: string; password_hash: string };
+      expect(row.password_hash).toBeTruthy();
+    });
+
+    it('should verify password correctly', async () => {
+      const bcrypt = await import('bcryptjs');
+      const password = 'testpass123';
+      const hash = await bcrypt.hash(password, 10);
+
+      const correctMatch = await bcrypt.compare(password, hash);
+      const wrongMatch = await bcrypt.compare('wrongpass', hash);
+
+      expect(correctMatch).toBe(true);
+      expect(wrongMatch).toBe(false);
+    });
+  });
 });

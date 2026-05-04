@@ -15,6 +15,7 @@ import Link from 'next/link';
 export default function Home() {
   const [content, setContent] = useState('');
   const [ttl, setTtl] = useState(TTL_OPTIONS.ONE_HOUR.toString());
+  const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pasteUrl, setPasteUrl] = useState('');
   const [copied, setCopied] = useState(false);
@@ -42,6 +43,7 @@ export default function Home() {
           encrypted_content: ciphertext,
           iv,
           ttl_seconds: parseInt(ttl),
+          password: password || undefined,
         }),
       });
 
@@ -68,6 +70,7 @@ export default function Home() {
 
   const handleReset = () => {
     setContent('');
+    setPassword('');
     setPasteUrl('');
     setTtl(TTL_OPTIONS.ONE_HOUR.toString());
     setCopied(false);
@@ -189,6 +192,21 @@ export default function Home() {
             </Select>
             <p className="text-xs text-muted-foreground">
               The paste will expire after this duration if not viewed
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password">Password Protection (Optional)</Label>
+            <Input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter a password to protect this paste"
+              disabled={isSubmitting}
+            />
+            <p className="text-xs text-muted-foreground">
+              Add an extra layer of security - viewers will need this password
             </p>
           </div>
 

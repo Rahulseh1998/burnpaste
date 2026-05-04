@@ -5,6 +5,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { importKey, decrypt } from '@/lib/crypto';
 import { Copy, CheckCircle2, AlertCircle, Flame } from 'lucide-react';
@@ -21,6 +23,9 @@ export default function ViewPastePage() {
   const [decryptedContent, setDecryptedContent] = useState('');
   const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [hasPassword, setHasPassword] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   useEffect(() => {
     checkPasteExists();
@@ -41,6 +46,8 @@ export default function ViewPastePage() {
         return;
       }
 
+      const data = await response.json();
+      setHasPassword(data.has_password);
       setState('ready');
     } catch (error) {
       console.error('Error checking paste:', error);
@@ -51,6 +58,8 @@ export default function ViewPastePage() {
 
   const handleReveal = async () => {
     try {
+      setPasswordError('');
+
       // Get encryption key from URL fragment
       const hash = window.location.hash.substring(1);
       if (!hash) {
@@ -63,10 +72,19 @@ export default function ViewPastePage() {
       const response = await fetch(`/api/pastes/${id}/view`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: password || undefined,
+        }),
       });
 
       if (response.status === 404) {
         setState('burned');
+        return;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        const error = await response.json();
+        setPasswordError(error.error);
         return;
       }
 
@@ -190,7 +208,34 @@ export default function ViewPastePage() {
                 <strong>Warning:</strong> Once you reveal this paste, it will be permanently destroyed. Make sure you&apos;re ready to view it.
               </AlertDescription>
             </Alert>
-            <Button onClick={handleReveal} className="w-full" size="lg">
+
+            {hasPassword && (
+              <div className="space-y-2">
+                <Label htmlFor="password">Password Required</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && password) {
+                      handleReveal();
+                    }
+                  }}
+                />
+                {passwordError && (
+                  <p className="text-sm text-red-500">{passwordError}</p>
+                )}
+              </div>
+            )}
+
+            <Button
+              onClick={handleReveal}
+              disabled={hasPassword && !password}
+              className="w-full"
+              size="lg"
+            >
               Reveal and Burn
             </Button>
           </CardContent>

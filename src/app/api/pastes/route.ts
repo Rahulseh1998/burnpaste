@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
+import bcrypt from 'bcryptjs';
 import { db } from '@/db';
 import { pastes } from '@/db/schema';
 import { TTL_OPTIONS, NANOID_ALPHABET, NANOID_LENGTH } from '@/lib/constants';
@@ -12,7 +13,7 @@ interface CreatePasteRequest {
   encrypted_content: string;
   iv: string;
   salt?: string;
-  password_hash?: string;
+  password?: string;
   ttl_seconds: number;
   fingerprint?: string;
 }
@@ -56,13 +57,19 @@ export async function POST(request: NextRequest) {
     const sessionCookie = request.cookies.get('bp_session');
     const fingerprint = body.fingerprint || sessionCookie?.value || null;
 
+    // Hash password if provided
+    let passwordHash: string | null = null;
+    if (body.password) {
+      passwordHash = await bcrypt.hash(body.password, 10);
+    }
+
     // Insert into database
     await db.insert(pastes).values({
       id,
       encryptedContent: body.encrypted_content,
       iv: body.iv,
       salt: body.salt || null,
-      passwordHash: body.password_hash || null,
+      passwordHash,
       ttlSeconds: body.ttl_seconds,
       createdAt,
       expiresAt,
