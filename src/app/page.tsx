@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { generateKey, exportKey, encrypt } from '@/lib/crypto';
 import { TTL_OPTIONS, TTL_LABELS, MAX_PASTE_SIZE } from '@/lib/constants';
-import { Copy, CheckCircle2 } from 'lucide-react';
+import { Copy, CheckCircle2, List } from 'lucide-react';
+import Link from 'next/link';
 
 export default function Home() {
   const [content, setContent] = useState('');
@@ -130,12 +131,22 @@ export default function Home() {
     <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-900 to-gray-800">
       <Card className="w-full max-w-2xl">
         <CardHeader>
-          <CardTitle className="text-3xl flex items-center gap-2">
-            <span className="text-3xl">🔥</span> BurnPaste
-          </CardTitle>
-          <CardDescription>
-            Share text that self-destructs after reading
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-3xl flex items-center gap-2">
+                <span className="text-3xl">🔥</span> BurnPaste
+              </CardTitle>
+              <CardDescription>
+                Share text that self-destructs after reading
+              </CardDescription>
+            </div>
+            <Link href="/dashboard">
+              <Button variant="outline" size="sm">
+                <List className="h-4 w-4 mr-2" />
+                My Pastes
+              </Button>
+            </Link>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">

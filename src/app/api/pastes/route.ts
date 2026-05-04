@@ -52,6 +52,10 @@ export async function POST(request: NextRequest) {
     const createdAt = Math.floor(Date.now() / 1000);
     const expiresAt = createdAt + body.ttl_seconds;
 
+    // Get fingerprint from session cookie if not provided in body
+    const sessionCookie = request.cookies.get('bp_session');
+    const fingerprint = body.fingerprint || sessionCookie?.value || null;
+
     // Insert into database
     await db.insert(pastes).values({
       id,
@@ -62,7 +66,7 @@ export async function POST(request: NextRequest) {
       ttlSeconds: body.ttl_seconds,
       createdAt,
       expiresAt,
-      fingerprint: body.fingerprint || null,
+      fingerprint,
     });
 
     return NextResponse.json({ id }, { status: 201 });
