@@ -1,65 +1,202 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { generateKey, exportKey, encrypt } from '@/lib/crypto';
+import { TTL_OPTIONS, TTL_LABELS, MAX_PASTE_SIZE } from '@/lib/constants';
+import { Copy, CheckCircle2 } from 'lucide-react';
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const [content, setContent] = useState('');
+  const [ttl, setTtl] = useState(TTL_OPTIONS.ONE_HOUR.toString());
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pasteUrl, setPasteUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const contentLength = new TextEncoder().encode(content).length;
+  const isOverLimit = contentLength > MAX_PASTE_SIZE;
+
+  const handleCreate = async () => {
+    if (!content.trim() || isOverLimit) return;
+
+    setIsSubmitting(true);
+    try {
+      // Generate encryption key
+      const key = await generateKey();
+      const keyString = await exportKey(key);
+
+      // Encrypt content
+      const { ciphertext, iv } = await encrypt(content, key);
+
+      // Send to API
+      const response = await fetch('/api/pastes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          encrypted_content: ciphertext,
+          iv,
+          ttl_seconds: parseInt(ttl),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create paste');
+      }
+
+      const data = await response.json();
+      const url = `${window.location.origin}/${data.id}#${keyString}`;
+      setPasteUrl(url);
+    } catch (error) {
+      console.error('Error creating paste:', error);
+      alert('Failed to create paste. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(pasteUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleReset = () => {
+    setContent('');
+    setPasteUrl('');
+    setTtl(TTL_OPTIONS.ONE_HOUR.toString());
+    setCopied(false);
+  };
+
+  if (pasteUrl) {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-900 to-gray-800">
+        <Card className="w-full max-w-2xl">
+          <CardHeader>
+            <CardTitle className="text-2xl flex items-center gap-2">
+              <span className="text-2xl">🔥</span> Paste Created
+            </CardTitle>
+            <CardDescription>
+              Share this URL. It will self-destruct after being viewed once.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Your Burn Paste URL</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={pasteUrl}
+                  readOnly
+                  className="font-mono text-sm"
+                />
+                <Button
+                  onClick={handleCopy}
+                  variant="outline"
+                  className="shrink-0"
+                >
+                  {copied ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4 mr-2" />
+                      Copy
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+            <div className="p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 rounded-md">
+              <p className="text-sm text-amber-800 dark:text-amber-200">
+                <strong>Warning:</strong> This paste will be permanently destroyed after the recipient views it. Make sure to save a copy if you need it.
+              </p>
+            </div>
+            <Button onClick={handleReset} variant="outline" className="w-full">
+              Create Another Paste
+            </Button>
+          </CardContent>
+        </Card>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-900 to-gray-800">
+      <Card className="w-full max-w-2xl">
+        <CardHeader>
+          <CardTitle className="text-3xl flex items-center gap-2">
+            <span className="text-3xl">🔥</span> BurnPaste
+          </CardTitle>
+          <CardDescription>
+            Share text that self-destructs after reading
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="content">Paste Content</Label>
+            <Textarea
+              id="content"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Paste your secret here..."
+              className="min-h-[200px] font-mono"
+              disabled={isSubmitting}
+            />
+            <div className="flex justify-between text-sm">
+              <span className={isOverLimit ? 'text-red-500' : 'text-muted-foreground'}>
+                {contentLength.toLocaleString()} / {MAX_PASTE_SIZE.toLocaleString()} bytes
+              </span>
+              {isOverLimit && (
+                <span className="text-red-500">Content exceeds maximum size</span>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="ttl">Time to Live</Label>
+            <Select value={ttl} onValueChange={(value) => setTtl(value || TTL_OPTIONS.ONE_HOUR.toString())} disabled={isSubmitting}>
+              <SelectTrigger id="ttl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TTL_OPTIONS.ONE_HOUR.toString()}>
+                  {TTL_LABELS[TTL_OPTIONS.ONE_HOUR]}
+                </SelectItem>
+                <SelectItem value={TTL_OPTIONS.ONE_DAY.toString()}>
+                  {TTL_LABELS[TTL_OPTIONS.ONE_DAY]}
+                </SelectItem>
+                <SelectItem value={TTL_OPTIONS.ONE_WEEK.toString()}>
+                  {TTL_LABELS[TTL_OPTIONS.ONE_WEEK]}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              The paste will expire after this duration if not viewed
+            </p>
+          </div>
+
+          <Button
+            onClick={handleCreate}
+            disabled={!content.trim() || isOverLimit || isSubmitting}
+            className="w-full"
+            size="lg"
+          >
+            {isSubmitting ? 'Creating...' : 'Create Burn Paste'}
+          </Button>
+
+          <div className="p-4 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-900 rounded-md">
+            <p className="text-sm text-blue-800 dark:text-blue-200">
+              <strong>Privacy:</strong> Your content is encrypted in your browser before being sent. The server never sees your plaintext data.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
   );
 }
